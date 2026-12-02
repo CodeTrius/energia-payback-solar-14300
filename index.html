@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payback Solar &amp; Lei 14.300 · CodeTrius</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Calculadora Solar · Payback, VPL e Lei 14.300 (Fio B)</h1>
+    <div class="nav">
+      <a href="https://codetrius.github.io/PortfolioPage/projeto.html?area=energia">Portfólio</a>
+      <a href="https://github.com/CodeTrius/energia-payback-solar-14300" target="_blank" rel="noopener">Repositório ↗</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <aside class="panel">
+      <h2>Parâmetros do Sistema</h2>
+      <div class="btn-row">
+        <button type="button" class="btn preset" data-hsp="5.6" data-tar="0.90" data-cons="550">Nordeste (HSP 5.6)</button>
+        <button type="button" class="btn preset" data-hsp="4.8" data-tar="0.95" data-cons="550">Sudeste (HSP 4.8)</button>
+        <button type="button" class="btn preset" data-hsp="4.3" data-tar="0.86" data-cons="550">Sul (HSP 4.3)</button>
+      </div>
+
+      <div class="field"><label>Consumo mensal (kWh)</label><input id="cons" type="number" min="100" max="15000" step="25" value="550"></div>
+      <div class="field"><label>Tarifa cheia (R$/kWh)</label><input id="tariff" type="number" min="0.40" max="1.80" step="0.02" value="0.92"></div>
+      <div class="field"><label><span>Parcela Fio B na tarifa</span><strong id="v-fiob">28%</strong></label><input id="fiob" type="range" min="10" max="50" step="1" value="28"></div>
+
+      <div class="field">
+        <label>Ano de entrada (protocolo)</label>
+        <select id="year">
+          <option value="2024">2024 (30% Fio B)</option>
+          <option value="2025">2025 (45% Fio B)</option>
+          <option value="2026" selected>2026 (60% Fio B)</option>
+          <option value="2027">2027 (75% Fio B)</option>
+          <option value="2028">2028 (90% Fio B)</option>
+          <option value="2029">2029+ (100% Fio B)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Padrão de ligação</label>
+        <select id="conn">
+          <option value="mono">Monofásico (30 kWh)</option>
+          <option value="bi" selected>Bifásico (50 kWh)</option>
+          <option value="tri">Trifásico (100 kWh)</option>
+        </select>
+      </div>
+
+      <div class="field"><label><span>Simultaneidade (autoconsumo)</span><strong id="v-sim">30%</strong></label><input id="sim" type="range" min="5" max="80" step="5" value="30"></div>
+      <div class="field"><label><span>Irradiação HSP (kWh/m²·dia)</span><strong id="v-hsp">5.1</strong></label><input id="hsp" type="range" min="3.5" max="6.2" step="0.1" value="5.1"></div>
+      <div class="field"><label>CAPEX instalado (R$/kWp)</label><input id="capex" type="number" min="1800" max="7000" step="100" value="3200"></div>
+      <div class="field"><label><span>Reajuste tarifário anual</span><strong id="v-infl">6.0%</strong></label><input id="infl" type="range" min="0" max="12" step="0.5" value="6.0"></div>
+      <div class="field"><label><span>TMA (taxa de desconto)</span><strong id="v-tma">10.0%</strong></label><input id="tma" type="range" min="4" max="18" step="0.5" value="10.0"></div>
+
+      <button id="export-csv" class="btn" type="button" style="width:100%;">Exportar fluxo de caixa (.csv)</button>
+    </aside>
+
+    <div>
+      <section id="kpis" class="kpis"></section>
+
+      <section class="panel">
+        <h2>Fluxo de Caixa Acumulado em 25 anos · GD II (Lei 14.300) vs GD I</h2>
+        <div class="chart-box"><canvas id="cash-chart"></canvas></div>
+      </section>
+
+      <section class="panel">
+        <h2>Economia Bruta vs Custo Fio B + O&amp;M/Inversor (anual)</h2>
+        <div class="chart-box"><canvas id="comp-chart"></canvas></div>
+      </section>
+
+      <section class="panel">
+        <h2>Detalhamento anual (Cenário GD II)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ano</th><th>% Fio B</th><th class="num">Geração (kWh)</th>
+                <th class="num">Economia</th><th class="num">Fio B</th>
+                <th class="num">Fluxo Líq.</th><th class="num">Acum. Simples</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module">
+    import { calculateSolar14300 } from "./calculo.js";
+
+    const inputs = ["cons", "tariff", "fiob", "year", "conn", "sim", "hsp", "capex", "infl", "tma"];
+    let lastResult = null;
+
+    const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+    const baseOpts = {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: { legend: { labels: { color: "#e6edf3" } } },
+      scales: {
+        x: { ticks: { color: "#8b949e" }, grid: { color: "rgba(48,54,61,0.35)" } },
+        y: { ticks: { color: "#8b949e" }, grid: { color: "rgba(48,54,61,0.35)" } }
+      }
+    };
+
+    const cashChart = new Chart(document.getElementById("cash-chart"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          { label: "GD II (Lei 14.300)", data: [], borderColor: "#00ff99", borderWidth: 2.2, pointRadius: 0 },
+          { label: "GD I (sem Fio B)", data: [], borderColor: "#38bdf8", borderDash: [6, 4], borderWidth: 1.8, pointRadius: 0 }
+        ]
+      },
+      options: baseOpts
+    });
+
+    const compChart = new Chart(document.getElementById("comp-chart"), {
+      type: "bar",
+      data: {
+        labels: [],
+        datasets: [
+          { label: "Economia Bruta (R$)", data: [], backgroundColor: "rgba(0,255,153,0.6)" },
+          { label: "Custo Fio B (R$)", data: [], backgroundColor: "rgba(251,191,36,0.75)" },
+          { label: "O&M + Inversor (R$)", data: [], backgroundColor: "rgba(248,113,113,0.75)" }
+        ]
+      },
+      options: baseOpts
+    });
+
+    function num(id) { return parseFloat(document.getElementById(id).value); }
+
+    function render() {
+      document.getElementById("v-fiob").textContent = `${num("fiob")}%`;
+      document.getElementById("v-sim").textContent = `${num("sim")}%`;
+      document.getElementById("v-hsp").textContent = `${num("hsp").toFixed(1)}`;
+      document.getElementById("v-infl").textContent = `${num("infl").toFixed(1)}%`;
+      document.getElementById("v-tma").textContent = `${num("tma").toFixed(1)}%`;
+
+      lastResult = calculateSolar14300({
+        monthlyConsumptionKwh: num("cons"),
+        tariffBrl: num("tariff"),
+        fioBSharePct: num("fiob"),
+        entryYear: parseInt(document.getElementById("year").value, 10),
+        connectionType: document.getElementById("conn").value,
+        simultaneityPct: num("sim"),
+        hsp: num("hsp"),
+        capexPerKwp: num("capex"),
+        tariffInflationPct: num("infl"),
+        discountRatePct: num("tma")
+      });
+
+      const g = lastResult.gd2;
+      const g1 = lastResult.gd1;
+      document.getElementById("kpis").innerHTML = `
+        <div class="kpi"><span>Potência / CAPEX</span><strong>${g.kwp} kWp · ${brl(g.capexTotal)}</strong></div>
+        <div class="kpi"><span>Payback Simples (GD II)</span><strong>${g.simplePayback ? g.simplePayback + " anos" : "—"}</strong></div>
+        <div class="kpi"><span>Payback Descontado</span><strong>${g.discPayback ? g.discPayback + " anos" : "—"}</strong></div>
+        <div class="kpi"><span>VPL (25 anos)</span><strong>${brl(g.npv)}</strong></div>
+        <div class="kpi"><span>TIR / LCOE</span><strong>${g.irrPct ? g.irrPct + "%" : "—"} · R$ ${g.lcoe.toFixed(2)}</strong></div>
+        <div class="kpi"><span>Impacto Lei 14.300 (VPL)</span><strong>${brl(g.npv - g1.npv)}</strong></div>
+      `;
+
+      const labels = g.years.map((y) => y.calendarYear);
+      cashChart.data.labels = labels;
+      cashChart.data.datasets[0].data = g.years.map((y) => y.cumSimple);
+      cashChart.data.datasets[1].data = g1.years.map((y) => y.cumSimple);
+      cashChart.update();
+
+      compChart.data.labels = labels;
+      compChart.data.datasets[0].data = g.years.map((y) => y.grossSavings);
+      compChart.data.datasets[1].data = g.years.map((y) => y.fioBCost);
+      compChart.data.datasets[2].data = g.years.map((y) => y.omAndInv);
+      compChart.update();
+
+      document.getElementById("tbody").innerHTML = g.years.map((y) => `
+        <tr>
+          <td>${y.calendarYear}</td>
+          <td>${y.fioBProgPct}%</td>
+          <td class="num">${y.genKwh.toLocaleString("pt-BR")}</td>
+          <td class="num">${brl(y.grossSavings)}</td>
+          <td class="num">${brl(y.fioBCost)}</td>
+          <td class="num">${brl(y.netCf)}</td>
+          <td class="num">${brl(y.cumSimple)}</td>
+        </tr>
+      `).join("");
+    }
+
+    inputs.forEach((id) => {
+      document.getElementById(id).addEventListener("input", render);
+      document.getElementById(id).addEventListener("change", render);
+    });
+
+    document.querySelectorAll(".preset").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.getElementById("hsp").value = b.dataset.hsp;
+        document.getElementById("tariff").value = b.dataset.tar;
+        document.getElementById("cons").value = b.dataset.cons;
+        render();
+      });
+    });
+
+    document.getElementById("export-csv").addEventListener("click", () => {
+      if (!lastResult) return;
+      const lines = ["ano,fio_b_pct,geracao_kwh,economia_bruta,custo_fio_b,om_inversor,fluxo_liquido,acumulado_simples"];
+      lastResult.gd2.years.forEach((y) => {
+        lines.push([y.calendarYear, y.fioBProgPct, y.genKwh, y.grossSavings, y.fioBCost, y.omAndInv, y.netCf, y.cumSimple].join(","));
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "payback_solar_lei_14300.csv";
+      a.click();
+    });
+
+    render();
+  </script>
+</body>
+</html>
+'''
