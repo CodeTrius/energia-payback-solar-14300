@@ -10,6 +10,7 @@
 <body>
   <header>
     <h1>Calculadora Solar · Payback, VPL e Lei 14.300 (Fio B)</h1>
+    <p>Estimativa de cenário: a partir de 2029, 100% do Fio B é uma premissa, não a regra tarifária confirmada. TIR indisponível quando a busca entre −50% e 200% não identifica raiz.</p>
     <div class="nav">
       <a href="https://codetrius.github.io/PortfolioPage/projeto.html?area=energia">Portfólio</a>
       <a href="https://github.com/CodeTrius/energia-payback-solar-14300" target="_blank" rel="noopener">Repositório ↗</a>
@@ -37,7 +38,7 @@
           <option value="2026" selected>2026 (60% Fio B)</option>
           <option value="2027">2027 (75% Fio B)</option>
           <option value="2028">2028 (90% Fio B)</option>
-          <option value="2029">2029+ (100% Fio B)</option>
+          <option value="2029">2029+ (premissa: 100% Fio B)</option>
         </select>
       </div>
 
@@ -163,7 +164,7 @@
         <div class="kpi"><span>Payback Simples (GD II)</span><strong>${g.simplePayback ? g.simplePayback + " anos" : "—"}</strong></div>
         <div class="kpi"><span>Payback Descontado</span><strong>${g.discPayback ? g.discPayback + " anos" : "—"}</strong></div>
         <div class="kpi"><span>VPL (25 anos)</span><strong>${brl(g.npv)}</strong></div>
-        <div class="kpi"><span>TIR / LCOE</span><strong>${g.irrPct ? g.irrPct + "%" : "—"} · R$ ${g.lcoe.toFixed(2)}</strong></div>
+        <div class="kpi"><span>TIR / LCOE</span><strong>${g.irrPct != null ? g.irrPct + "%" : "—"} · R$ ${g.lcoe.toFixed(2)}</strong></div>
         <div class="kpi"><span>Impacto Lei 14.300 (VPL)</span><strong>${brl(g.npv - g1.npv)}</strong></div>
       `;
 
