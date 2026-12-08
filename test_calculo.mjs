@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { calculateSolar14300, getFioBRatio } from "./calculo.js";
 
-test("Lei 14.300 Fio B progression matches statutory schedule", () => {
+test("Fio B transition and scenario assumption after 2028", () => {
   assert.equal(getFioBRatio(2023, "GD2"), 0.15);
   assert.equal(getFioBRatio(2025, "GD2"), 0.45);
   assert.equal(getFioBRatio(2026, "GD2"), 0.60);
@@ -24,4 +24,10 @@ test("GD2 has longer payback and lower NPV than legacy GD1", () => {
   assert.ok(gd2.simplePayback >= gd1.simplePayback);
   assert.ok(gd2.npv < gd1.npv);
   assert.equal(gd2.years.length, 25);
+});
+
+test("TIR fora do intervalo de busca não é arredondada para 200%", () => {
+  const {gd1, gd2} = calculateSolar14300({capexPerKwp:1});
+  assert.equal(gd1.irrPct,null);
+  assert.equal(gd2.irrPct,null);
 });

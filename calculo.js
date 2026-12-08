@@ -10,6 +10,7 @@ export const FIO_B_SCHEDULE = {
 export function getFioBRatio(year, regime = "GD2") {
   if (regime === "GD1") return 0;
   if (year <= 2022) return 0;
+  // Premissa do cenário, não previsão da regra tarifária do art. 17.
   if (year >= 2029) return 1.0;
   return FIO_B_SCHEDULE[year] ?? 1.0;
 }
@@ -24,7 +25,12 @@ function computeIrr(cashflows) {
   let lo = -0.5;
   let hi = 2.0;
   const npvAt = (r) => cashflows.reduce((acc, cf, t) => acc + cf / Math.pow(1 + r, t), 0);
-  if (npvAt(lo) <= 0) return null;
+  const atLo = npvAt(lo);
+  const atHi = npvAt(hi);
+  if (!Number.isFinite(atLo) || !Number.isFinite(atHi)) return null;
+  if (atLo === 0) return lo * 100;
+  if (atHi === 0) return hi * 100;
+  if (atLo < 0 || atHi > 0) return null;
   for (let i = 0; i < 60; i++) {
     const mid = (lo + hi) / 2;
     if (npvAt(mid) > 0) lo = mid;
